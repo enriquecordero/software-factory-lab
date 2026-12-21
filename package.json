@@ -10,7 +10,8 @@
     "check": "npm run typecheck && npm test",
     "signals": "node scripts/signals.ts",
     "triage": "node scripts/triage.ts",
-    "spec": "node scripts/spec.ts"
+    "spec": "node scripts/spec.ts",
+    "implement": "node scripts/implement.ts"
   },
   "engines": {
     "node": ">=24"
