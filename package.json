@@ -6,7 +6,8 @@
   "description": "App de practica para aprender a montar una software factory",
   "scripts": {
     "test": "node --test",
-    "signals": "node scripts/signals.js"
+    "signals": "node scripts/signals.js",
+    "triage": "node scripts/triage.js"
   },
   "engines": {
     "node": ">=20"
