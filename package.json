@@ -7,7 +7,8 @@
   "scripts": {
     "test": "node --test",
     "signals": "node scripts/signals.js",
-    "triage": "node scripts/triage.js"
+    "triage": "node scripts/triage.js",
+    "spec": "node scripts/spec.js"
   },
   "engines": {
     "node": ">=20"
