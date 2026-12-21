@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSignal } from '../src/factory/signal.js';
-import { parseEnv } from '../src/factory/env.js';
-import { fetchBacklogSignals, issueToSignal } from '../src/factory/linear.js';
+import { createSignal } from '../src/factory/signal.ts';
+import { parseEnv } from '../src/factory/env.ts';
+import { fetchBacklogSignals, issueToSignal, type BacklogIssue } from '../src/factory/linear.ts';
+import type { FetchLike } from '../src/factory/linear-client.ts';
 
-const issue = (over = {}) => ({
+const issue = (over: Partial<BacklogIssue> = {}): BacklogIssue => ({
   identifier: 'SOF-7',
   title: 'Falla al completar',
   description: 'Detalle',
@@ -14,11 +15,19 @@ const issue = (over = {}) => ({
   ...over,
 });
 
-const fakeFetch = (nodes, { ok = true, status = 200, errors } = {}) => async () => ({
-  ok,
-  status,
-  json: async () => (errors ? { errors } : { data: { issues: { nodes } } }),
-});
+interface FakeOptions {
+  ok?: boolean;
+  status?: number;
+  errors?: { message: string }[];
+}
+
+const fakeFetch =
+  (nodes: BacklogIssue[], { ok = true, status = 200, errors }: FakeOptions = {}): FetchLike =>
+  async () => ({
+    ok,
+    status,
+    json: async () => (errors ? { errors } : { data: { issues: { nodes } } }),
+  });
 
 test('createSignal valida tipo y titulo', () => {
   assert.throws(() => createSignal({ source: 'x', externalId: '1', type: 'nope', title: 'a' }), /no valido/);
@@ -30,7 +39,7 @@ test('createSignal devuelve un objeto inmutable', () => {
   assert.equal(s.title, 'hola');
   assert.equal(s.externalId, '1');
   assert.throws(() => {
-    'use strict';
+    // @ts-expect-error la senal es de solo lectura: el compilador ya lo impide
     s.title = 'otro';
   }, TypeError);
 });
@@ -62,12 +71,13 @@ test('fetchBacklogSignals excluye los tickets de la fabrica (evita bucles)', asy
 });
 
 test('fetchBacklogSignals envia la clave solo en la cabecera Authorization', async () => {
-  let captured;
-  const fetchImpl = async (url, init) => {
+  let captured: { url: string; init: Parameters<FetchLike>[1] } | undefined;
+  const fetchImpl: FetchLike = async (url, init) => {
     captured = { url, init };
     return { ok: true, status: 200, json: async () => ({ data: { issues: { nodes: [] } } }) };
   };
   await fetchBacklogSignals({ apiKey: 'secreto', teamKey: 'SOF', fetchImpl });
+  assert.ok(captured);
   assert.equal(captured.init.headers.Authorization, 'secreto');
   assert.ok(!captured.init.body.includes('secreto'));
 });
@@ -81,5 +91,5 @@ test('fetchBacklogSignals falla con claridad ante errores de Linear', async () =
     fetchBacklogSignals({ apiKey: 'k', teamKey: 'SOF', fetchImpl: fakeFetch([], { errors: [{ message: 'boom' }] }) }),
     /boom/,
   );
-  await assert.rejects(fetchBacklogSignals({ teamKey: 'SOF' }), /LINEAR_API_KEY/);
+  await assert.rejects(fetchBacklogSignals({ apiKey: undefined, teamKey: 'SOF' }), /LINEAR_API_KEY/);
 });

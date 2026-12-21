@@ -9,10 +9,17 @@ La app es una lista de tareas en memoria, deliberadamente pequena.
 ## Uso
 
 ```bash
-npm test
+npm install        # TypeScript y tipos de Node (solo desarrollo)
+npm run check      # chequeo de tipos + tests
+npm run signals    # senales del backlog de Linear
+npm run triage     # simulacion; --apply crea los tickets de Triage
+npm run spec       # simulacion; --apply escribe la spec con Claude Code
 ```
 
-No tiene dependencias externas; solo necesita Node 20 o superior.
+El codigo es TypeScript estricto y se ejecuta directamente con Node 24 (sin paso
+de compilacion): `tsc` solo comprueba tipos. Las claves de Linear viven en
+`~/.config/software-factory/.env`, fuera del repo. El `.npmrc` del proyecto fija
+el registro publico de npm.
 
 ## Etapas
 

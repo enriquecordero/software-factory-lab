@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSignal } from '../src/factory/signal.js';
-import { buildTriageIssue, extractMarker, signalKey, runTriage } from '../src/factory/triage.js';
+import { createSignal, type SignalInput } from '../src/factory/signal.ts';
+import { buildTriageIssue, extractMarker, signalKey, runTriage } from '../src/factory/triage.ts';
+import type { BacklogIssue } from '../src/factory/linear.ts';
+import type { FetchLike } from '../src/factory/linear-client.ts';
 
-const signal = (over = {}) =>
+const signal = (over: Partial<SignalInput> = {}) =>
   createSignal({
     source: 'linear',
     externalId: 'SOF-2',
@@ -14,13 +16,29 @@ const signal = (over = {}) =>
     ...over,
   });
 
+interface FakeOptions {
+  backlog?: BacklogIssue[];
+  factoryIssues?: { description: string }[];
+  triageEnabled?: boolean;
+}
+
+interface CreateInput {
+  stateId: string;
+  title: string;
+  description: string;
+  labelIds: string[];
+}
+
 // Linear falso en memoria: responde segun la consulta y guarda los tickets creados.
-function fakeLinear({ backlog = [], factoryIssues = [], triageEnabled = true } = {}) {
+function fakeLinear({ backlog = [], factoryIssues = [], triageEnabled = true }: FakeOptions = {}) {
   const calls = { mutations: 0 };
-  const created = [];
-  const fetchImpl = async (_url, init) => {
-    const { query, variables } = JSON.parse(init.body);
-    let data;
+  const created: CreateInput[] = [];
+  const fetchImpl: FetchLike = async (_url, init) => {
+    const { query, variables } = JSON.parse(init.body) as {
+      query: string;
+      variables: { input: CreateInput };
+    };
+    let data: unknown;
     if (query.includes('query Backlog')) {
       data = { issues: { nodes: backlog } };
     } else if (query.includes('query Existing')) {
@@ -39,12 +57,16 @@ function fakeLinear({ backlog = [], factoryIssues = [], triageEnabled = true } =
       };
     } else if (query.includes('mutation Create')) {
       calls.mutations += 1;
-      const input = variables.input;
-      created.push(input);
+      created.push(variables.input);
       data = {
         issueCreate: {
           success: true,
-          issue: { identifier: `SOF-${100 + created.length}`, title: input.title, url: 'u', state: { name: 'Triage' } },
+          issue: {
+            identifier: `SOF-${100 + created.length}`,
+            title: variables.input.title,
+            url: 'u',
+            state: { name: 'Triage' },
+          },
         },
       };
     } else {
@@ -55,7 +77,7 @@ function fakeLinear({ backlog = [], factoryIssues = [], triageEnabled = true } =
   return { fetchImpl, calls, created };
 }
 
-const issue = (identifier, over = {}) => ({
+const issue = (identifier: string, over: Partial<BacklogIssue> = {}): BacklogIssue => ({
   identifier,
   title: `Titulo ${identifier}`,
   description: null,
@@ -98,9 +120,9 @@ test('apply crea un ticket por senal nueva', async () => {
   const fake = fakeLinear({ backlog: [issue('SOF-2', { labels: { nodes: [{ name: 'Bug' }] } }), issue('SOF-3')] });
   const r = await runTriage({ apiKey: 'k', teamKey: 'SOF', apply: true, fetchImpl: fake.fetchImpl });
   assert.equal(r.created.length, 2);
-  assert.equal(fake.created[0].stateId, 'st-triage');
-  assert.deepEqual(fake.created[0].labelIds, ['l-fab', 'l-bug']);
-  assert.deepEqual(fake.created[1].labelIds, ['l-fab']);
+  assert.equal(fake.created[0]?.stateId, 'st-triage');
+  assert.deepEqual(fake.created[0]?.labelIds, ['l-fab', 'l-bug']);
+  assert.deepEqual(fake.created[1]?.labelIds, ['l-fab']);
 });
 
 test('segunda ejecucion no crea duplicados (idempotente)', async () => {

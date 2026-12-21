@@ -5,12 +5,18 @@
   "type": "module",
   "description": "App de practica para aprender a montar una software factory",
   "scripts": {
+    "typecheck": "tsc",
     "test": "node --test",
-    "signals": "node scripts/signals.js",
-    "triage": "node scripts/triage.js",
-    "spec": "node scripts/spec.js"
+    "check": "npm run typecheck && npm test",
+    "signals": "node scripts/signals.ts",
+    "triage": "node scripts/triage.ts",
+    "spec": "node scripts/spec.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
   }
 }

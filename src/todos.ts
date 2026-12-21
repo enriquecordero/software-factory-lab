@@ -1,8 +1,20 @@
 // Lista de tareas en memoria. Sencilla a proposito: servira de terreno
 // para practicar con bugs y features pequenas.
 
-export function createTodoList() {
-  const todos = [];
+export interface Todo {
+  id: number;
+  title: string;
+  done: boolean;
+}
+
+export interface TodoList {
+  add(title: string): Todo;
+  complete(id: number): Todo;
+  list(options?: { onlyPending?: boolean }): Todo[];
+}
+
+export function createTodoList(): TodoList {
+  const todos: Todo[] = [];
   let nextId = 1;
 
   return {
@@ -10,7 +22,7 @@ export function createTodoList() {
       if (typeof title !== 'string' || title.trim() === '') {
         throw new Error('El titulo es obligatorio');
       }
-      const todo = { id: nextId++, title: title.trim(), done: false };
+      const todo: Todo = { id: nextId++, title: title.trim(), done: false };
       todos.push(todo);
       return todo;
     },

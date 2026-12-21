@@ -1,5 +1,6 @@
-import { linearRequest, normalize } from './linear-client.js';
-import { fetchBacklogSignals, FACTORY_LABEL } from './linear.js';
+import { linearRequest, normalize, type FetchLike } from './linear-client.ts';
+import { fetchBacklogSignals, FACTORY_LABEL } from './linear.ts';
+import type { Signal } from './signal.ts';
 
 // Etapa 2: cada senal nueva se convierte en un ticket en "Triage" con la
 // etiqueta "fabrica". La decision (Accepted o Canceled) la toma una persona.
@@ -7,9 +8,43 @@ import { fetchBacklogSignals, FACTORY_LABEL } from './linear.js';
 const MARKER_PREFIX = 'factory-signal:';
 const MARKER_REGEX = /factory-signal:\s*([^\s`]+)/;
 
-export const signalKey = (signal) => `${signal.source}:${signal.externalId}`;
+export interface TriageDraft {
+  key: string;
+  title: string;
+  description: string;
+  labelNames: string[];
+}
 
-export function buildTriageIssue(signal) {
+export interface CreatedIssue {
+  identifier: string;
+  title: string;
+  url: string;
+  state: { name: string };
+}
+
+export interface TriageResult {
+  signals: number;
+  skipped: number;
+  drafts: TriageDraft[];
+  created: CreatedIssue[];
+}
+
+export interface TeamContext {
+  teamId: string;
+  triageStateId: string;
+  labelIds: Map<string, string>;
+}
+
+interface Credentials {
+  apiKey: string | undefined;
+  teamKey: string | undefined;
+  fetchImpl?: FetchLike;
+}
+
+export const signalKey = (signal: Pick<Signal, 'source' | 'externalId'>): string =>
+  `${signal.source}:${signal.externalId}`;
+
+export function buildTriageIssue(signal: Signal): TriageDraft {
   const lines = [
     `**Tipo de senal:** ${signal.type}`,
     `**Origen:** ${signal.source} ${signal.externalId}${signal.url ? ` (${signal.url})` : ''}`,
@@ -30,9 +65,9 @@ export function buildTriageIssue(signal) {
   };
 }
 
-export function extractMarker(description) {
+export function extractMarker(description: string | null | undefined): string | null {
   const match = MARKER_REGEX.exec(description ?? '');
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 const EXISTING_QUERY = `
@@ -52,14 +87,19 @@ const EXISTING_QUERY = `
 
 // Incluye tickets cancelados y archivados: una senal ya descartada no debe
 // volver a crearse. Limite del laboratorio: 250 tickets de fabrica.
-export async function fetchExistingKeys({ apiKey, teamKey, fetchImpl = fetch }) {
-  const data = await linearRequest({
+export async function fetchExistingKeys({
+  apiKey,
+  teamKey,
+  fetchImpl = fetch,
+}: Credentials): Promise<Set<string>> {
+  const data = await linearRequest<{ issues: { nodes: { description: string | null }[] } }>({
     apiKey,
     query: EXISTING_QUERY,
     variables: { teamKey, label: FACTORY_LABEL },
     fetchImpl,
   });
-  return new Set(data.issues.nodes.map((i) => extractMarker(i.description)).filter(Boolean));
+  const keys = data.issues.nodes.map((i) => extractMarker(i.description));
+  return new Set(keys.filter((k): k is string => k !== null));
 }
 
 const CONTEXT_QUERY = `
@@ -74,15 +114,34 @@ const CONTEXT_QUERY = `
   }
 `;
 
-export async function fetchTeamContext({ apiKey, teamKey, fetchImpl = fetch }) {
-  const data = await linearRequest({ apiKey, query: CONTEXT_QUERY, variables: { teamKey }, fetchImpl });
+interface TeamContextData {
+  teams: {
+    nodes: {
+      id: string;
+      states: { nodes: { id: string; name: string; type: string }[] };
+      labels: { nodes: { id: string; name: string }[] };
+    }[];
+  };
+}
+
+export async function fetchTeamContext({
+  apiKey,
+  teamKey,
+  fetchImpl = fetch,
+}: Credentials): Promise<TeamContext> {
+  const data = await linearRequest<TeamContextData>({
+    apiKey,
+    query: CONTEXT_QUERY,
+    variables: { teamKey },
+    fetchImpl,
+  });
   const team = data.teams.nodes[0];
   if (!team) throw new Error(`No existe el equipo ${teamKey}`);
 
   const triage = team.states.nodes.find((s) => s.type === 'triage');
   if (!triage) throw new Error('El equipo no tiene el estado Triage activado');
 
-  const labelIds = new Map(team.labels.nodes.map((l) => [normalize(l.name), l.id]));
+  const labelIds = new Map(team.labels.nodes.map((l) => [normalize(l.name), l.id] as const));
   if (!labelIds.has(FACTORY_LABEL)) {
     throw new Error(`Falta la etiqueta "${FACTORY_LABEL}" en el equipo`);
   }
@@ -98,13 +157,22 @@ const CREATE_MUTATION = `
   }
 `;
 
-export async function runTriage({ apiKey, teamKey, apply = false, fetchImpl = fetch }) {
+export interface RunTriageOptions extends Credentials {
+  apply?: boolean;
+}
+
+export async function runTriage({
+  apiKey,
+  teamKey,
+  apply = false,
+  fetchImpl = fetch,
+}: RunTriageOptions): Promise<TriageResult> {
   const signals = await fetchBacklogSignals({ apiKey, teamKey, fetchImpl });
   const existing = await fetchExistingKeys({ apiKey, teamKey, fetchImpl });
 
   const fresh = signals.filter((s) => !existing.has(signalKey(s)));
   const drafts = fresh.map(buildTriageIssue);
-  const result = {
+  const result: TriageResult = {
     signals: signals.length,
     skipped: signals.length - fresh.length,
     drafts,
@@ -117,8 +185,10 @@ export async function runTriage({ apiKey, teamKey, apply = false, fetchImpl = fe
   for (const draft of drafts) {
     const labelIds = draft.labelNames
       .map((n) => ctx.labelIds.get(normalize(n)))
-      .filter(Boolean);
-    const data = await linearRequest({
+      .filter((id): id is string => id !== undefined);
+    const data = await linearRequest<{
+      issueCreate: { success: boolean; issue: CreatedIssue };
+    }>({
       apiKey,
       query: CREATE_MUTATION,
       variables: {

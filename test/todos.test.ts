@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTodoList } from '../src/todos.js';
+import { createTodoList } from '../src/todos.ts';
 
 test('add crea una tarea pendiente con id incremental', () => {
   const list = createTodoList();
@@ -20,7 +20,7 @@ test('complete marca la tarea como hecha', () => {
   const list = createTodoList();
   const t = list.add('Tarea');
   list.complete(t.id);
-  assert.equal(list.list()[0].done, true);
+  assert.equal(list.list()[0]?.done, true);
 });
 
 test('complete falla si la tarea no existe', () => {

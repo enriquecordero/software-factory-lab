@@ -1,7 +1,7 @@
 // Convierte las senales nuevas en tickets de Triage en Linear.
 // Por defecto NO crea nada (simulacion). Para crear: npm run triage -- --apply
-import { loadEnv } from '../src/factory/env.js';
-import { runTriage } from '../src/factory/triage.js';
+import { loadEnv } from '../src/factory/env.ts';
+import { runTriage } from '../src/factory/triage.ts';
 
 const apply = process.argv.includes('--apply');
 const env = loadEnv();

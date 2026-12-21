@@ -1,7 +1,7 @@
 // Imprime las senales que la fabrica ve ahora mismo en el backlog de Linear.
 // Uso: npm run signals
-import { loadEnv } from '../src/factory/env.js';
-import { fetchBacklogSignals } from '../src/factory/linear.js';
+import { loadEnv } from '../src/factory/env.ts';
+import { fetchBacklogSignals } from '../src/factory/linear.ts';
 
 const env = loadEnv();
 const signals = await fetchBacklogSignals({

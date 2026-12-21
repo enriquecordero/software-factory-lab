@@ -2,8 +2,8 @@
 // Por defecto NO llama a Claude ni escribe en Linear (simulacion).
 // Para ejecutarlo de verdad: npm run spec -- --apply
 import { fileURLToPath } from 'node:url';
-import { loadEnv } from '../src/factory/env.js';
-import { runSpecs } from '../src/factory/spec.js';
+import { loadEnv } from '../src/factory/env.ts';
+import { runSpecs } from '../src/factory/spec.ts';
 
 const apply = process.argv.includes('--apply');
 const env = loadEnv();
