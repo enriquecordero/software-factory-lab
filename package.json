@@ -1,0 +1,13 @@
+{
+  "name": "software-factory-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "App de practica para aprender a montar una software factory",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
