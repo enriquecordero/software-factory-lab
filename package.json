@@ -5,7 +5,8 @@
   "type": "module",
   "description": "App de practica para aprender a montar una software factory",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "signals": "node scripts/signals.js"
   },
   "engines": {
     "node": ">=20"
